@@ -8,6 +8,8 @@ TripMind plans a trip the way a good travel agent would: it looks things up firs
 
 Built by **Nimra Imran**, AI Engineer.
 
+[![TripMind planning 5 days in Hunza: live steps, day-by-day plan, weather, route map and budget](docs/screenshots/result.jpg)](https://tripmind-travel-agent.vercel.app)
+
 ## Features
 
 - **Agent with tools**: geocoding, live or typical weather and exchange rates run in parallel before a single model call
@@ -19,9 +21,15 @@ Built by **Nimra Imran**, AI Engineer.
 - **Compare two places** with fit scores, costs and weather side by side
 - **Travel styles** (Backpacker, Family, Honeymoon, Luxury) and **English / Roman Urdu** replies
 - **Save trips** in the browser and **download a PDF**
-- **Contact form** sent through the site's own `/api/contact` and delivered by email through FormSubmit (Resend optional), every message also saved in the logs, with validation, spam protection, rate limiting, and no message ever lost
+- **Contact form** sent through the site's own `/api/contact` and delivered from the server by Gmail, with Reply going straight to the visitor; validation, spam protection and rate limiting, and an honest error instead of a false "sent"
 - **Hero slider** of 10 destinations, a WebGL globe, fully responsive down to small phones
 - **Share card** (Open Graph) so links show a full preview on WhatsApp, LinkedIn and X
+
+## Screenshots
+
+| On a phone | API reference at `/docs` |
+| --- | --- |
+| <img src="docs/screenshots/mobile.jpg" alt="TripMind trip plan on a phone" width="300"> | <img src="docs/screenshots/docs.jpg" alt="TripMind API reference page" width="560"> |
 
 ## API
 
