@@ -94,7 +94,7 @@ describe('POST /api/plan', () => {
         await POST(planRequest({ mode: 'chat', chat: { message: 'what about Maldives?', destination: 'Dubai', plan: '## Trip snapshot\nDubai plan text' } })),
       );
       expect(visibleText(events), `chunk ${chunk}`).toBe('');
-      expect(events.find((e) => e.key === 'newTrip').value).toEqual({ destination: 'Maldives', days: 4 });
+      expect(events.find((e) => e.key === 'newTrip').value).toMatchObject({ destination: 'Maldives', days: 4 });
       expect(events.at(-1).type).toBe('done');
       resetLimiter();
     }

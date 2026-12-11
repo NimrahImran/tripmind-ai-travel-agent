@@ -736,6 +736,14 @@
 .md li::marker {
   color: var(--sea);
 }
+/* A bullet that only holds another list shows one marker, not two */
+.md li:has(> ul:first-child),
+.md li:has(> ol:first-child) {
+  list-style: none;
+}
+.md li ul {
+  list-style: disc;
+}
 .md strong {
   font-weight: 650;
   color: #0b1a22;

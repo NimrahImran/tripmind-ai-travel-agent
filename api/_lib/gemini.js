@@ -60,10 +60,10 @@ export function activeModel() {
 /**
  * Streams the model's answer. Calls onText(delta) for each chunk and
  * resolves with the full text.
- * @param {{ system: string, prompt: string, temperature?: number, maxTokens?: number, onText: (delta: string) => void }} opts
+ * @param {{ system: string, prompt: string, temperature?: number, maxTokens?: number, onText: (delta: string) => void, onRetry?: () => void }} opts
  * @returns {Promise<string>}
  */
-export async function streamGemini({ system, prompt, temperature = 0.7, maxTokens = 6000, onText }) {
+export async function streamGemini({ system, prompt, temperature = 0.7, maxTokens = 6000, onText, onRetry }) {
   if (process.env.MOCK_GEMINI === '1') return mockStream(prompt, onText);
 
   const key = process.env.GEMINI_API_KEY;
@@ -93,6 +93,8 @@ export async function streamGemini({ system, prompt, temperature = 0.7, maxToken
   for (let i = 0; i < queue.length && i < 7; i++) {
     const model = queue[i];
     if (Date.now() > deadline - 5000) break;
+    // Tell the visitor why it's taking longer once the first model has failed.
+    if (lastErr) onRetry?.();
     /** @type {Record<string, unknown>} */
     const generationConfig = { temperature, maxOutputTokens: maxTokens };
     // Long "thinking" means seconds of silence before the first word. The agent

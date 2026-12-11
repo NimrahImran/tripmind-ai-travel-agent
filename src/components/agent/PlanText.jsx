@@ -72,5 +72,7 @@ function tidy(t) {
   return t
     .replace(/```[a-z]*\n?/gi, '')
     .replace(/(^|\s)#[A-Za-z][\w]*(?=\s|$)/g, '$1')
-    .replace(/^\s*[-*_]{3,}\s*$/gm, '');
+    .replace(/^\s*[-*_]{3,}\s*$/gm, '')
+    // "- - text" or "* - text" (a bullet inside an empty bullet) → one bullet.
+    .replace(/^(\s*)[-*+]\s+[-*+]\s+(?=\S)/gm, '$1- ');
 }

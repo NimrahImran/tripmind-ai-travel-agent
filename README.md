@@ -15,7 +15,7 @@ Built by **Nimra Imran**, AI Engineer.
 - **Agent with tools**: geocoding, live or typical weather and exchange rates run in parallel before a single model call
 - **Streaming with a live steps panel**: "Checking the weather… ✓" with timings, then the plan types out word by word
 - **Clean output**: real Markdown rendered as headings, lists and tables, in a fixed section order, with no stray symbols
-- **Route map** with numbered stops per day (Leaflet + Esri, English labels), **weather strip**, **budget donut** with an over/under-budget check
+- **Route map** with numbered stops per day (Leaflet + Esri satellite imagery, English labels), **weather strip**, **budget donut** with an over/under-budget check
 - **Follow-up edits**: "Make day 2 cheaper" updates only the parts that change, plus the map and budget; asking about another place ("what about Maldives?") runs the full agent for it
 - **Worldwide place search** while typing: popular places on the first letter, then every city and region via `/api/places`
 - **Compare two places** with fit scores, costs and weather side by side
@@ -69,7 +69,7 @@ The model writes Markdown followed by a hidden JSON block (map pins and budget).
 |---|---|
 | Frontend | React 18, Vite, Leaflet, cobe (WebGL globe), react-markdown |
 | Backend | Vercel serverless functions (Node, Web `Request`/`Response`), JSDoc types checked by TypeScript |
-| Quality | Vitest (84 tests), GitHub Actions CI |
+| Quality | Vitest (94 tests), GitHub Actions CI |
 | API docs | OpenAPI 3.1 spec, interactive reference at `/docs`, guide in [docs/API.md](docs/API.md) |
 | AI | Google Gemini Flash (3.x) via streaming REST, automatic model fallback that follows Google's model replacements |
 | Data | Open-Meteo geocoding, forecast and archive APIs; open.er-api.com exchange rates; Esri map tiles with English labels and automatic fallback |
@@ -113,7 +113,7 @@ The backend is plain JavaScript with JSDoc types, checked by the TypeScript comp
 
 ```bash
 npm run typecheck   # TypeScript over api/
-npm test            # 84 tests
+npm test            # 94 tests
 npm run check       # all of the above plus a production build (what CI runs)
 ```
 

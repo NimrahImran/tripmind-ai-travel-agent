@@ -100,8 +100,8 @@ describe('prompts', () => {
 describe('parseNewTrip', () => {
   it('reads the destination and optional days', async () => {
     const { parseNewTrip, NEW_TRIP_MARKER } = await import('../api/_lib/prompts.js');
-    expect(parseNewTrip(`${NEW_TRIP_MARKER}{"destination":"Maldives","days":4}`)).toEqual({ destination: 'Maldives', days: 4 });
-    expect(parseNewTrip(` ${NEW_TRIP_MARKER}{"destination":"Dubai, UAE","days":null}`)).toEqual({ destination: 'Dubai, UAE', days: null });
+    expect(parseNewTrip(`${NEW_TRIP_MARKER}{"destination":"Maldives","days":4}`)).toMatchObject({ destination: 'Maldives', days: 4 });
+    expect(parseNewTrip(` ${NEW_TRIP_MARKER}{"destination":"Dubai, UAE","days":null}`)).toMatchObject({ destination: 'Dubai, UAE', days: null });
     expect(parseNewTrip(`${NEW_TRIP_MARKER}{"destination":"Bali","days":40}`).days).toBeNull();
   });
 

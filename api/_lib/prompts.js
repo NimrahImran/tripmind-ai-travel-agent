@@ -136,9 +136,10 @@ TRAVELLER'S REQUEST
 ${chat.message}
 
 LANGUAGE: ${LANGUAGE[chat.lang] || LANGUAGE.en}
+If the traveller's request itself asks for a language (for example "Roman Urdu mein samjhao" or "explain in English"), use that language instead. Never answer a Roman Urdu request in English.
 
 DIFFERENT DESTINATION: if the traveller asks to plan, switch to or go to a place that is not the destination of the current plan (for example "what about Maldives?", "plan Dubai instead", "Maldives ka plan batao"), do not answer it. Reply with ONLY this single line and nothing else:
-${NEW_TRIP_MARKER}{"destination":"<place, country>","days":<number of days if they said one, otherwise null>}
+${NEW_TRIP_MARKER}{"destination":"<place, country>","days":<number of days if they said one, otherwise null>,"budget":<total budget as a plain number if they said one, e.g. 2 lakh = 200000, otherwise null>,"currency":"<3-letter code if they said one, otherwise null>","travelers":<number if they said one, otherwise null>}
 
 Otherwise: answer in one short opening sentence, then show ONLY the parts of the plan that change (use the same "### Day N: title" style). Do not repeat unchanged days. If the request is a question, just answer it clearly.
 If the places or budget changed, finish with a line containing exactly ${DATA_MARKER} and ONE line of minified JSON describing the FULL updated trip in the same schema as the original plan (currency, total_estimate, budget, days with places). Otherwise do not output the marker.`;
@@ -195,7 +196,7 @@ export function cleanTripData(d) {
 /**
  * Reads the "different destination" signal from a follow-up reply.
  * @param {string} text
- * @returns {{ destination: string, days: number | null } | null}
+ * @returns {{ destination: string, days: number | null, budget: number | null, currency: string | null, travelers: number | null } | null}
  */
 export function parseNewTrip(text) {
   const t = text.trimStart();
@@ -214,6 +215,17 @@ export function parseNewTrip(text) {
     .trim()
     .slice(0, 80);
   if (destination.length < 2) return null;
-  const n = Math.round(Number(data.days));
-  return { destination, days: Number.isFinite(n) && n >= 1 && n <= 14 ? n : null };
+  /** @param {unknown} v @param {number} min @param {number} max */
+  const int = (v, min, max) => {
+    const n = Math.round(Number(v));
+    return v != null && Number.isFinite(n) && n >= min && n <= max ? n : null;
+  };
+  const currency = /^[A-Z]{3}$/.test(String(data.currency || '').toUpperCase()) ? String(data.currency).toUpperCase() : null;
+  return {
+    destination,
+    days: int(data.days, 1, 14),
+    budget: int(data.budget, 1, 1_000_000_000),
+    currency,
+    travelers: int(data.travelers, 1, 20),
+  };
 }

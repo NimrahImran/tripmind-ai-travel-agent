@@ -56,12 +56,21 @@ export default function TripMap({ place, trip }) {
             }),
             title: p.name,
           })
-            .bindTooltip(`<strong>Day ${d.day}</strong> · ${escapeHtml(p.name)}`, { direction: 'top', offset: [0, -12] })
+            .bindTooltip(`<strong>Day ${d.day}</strong> · ${escapeHtml(p.name)}`, {
+              direction: 'top',
+              offset: [0, -12],
+            })
             .addTo(layer.current);
         });
       });
       if (all.length > 1) {
-        L.polyline(all, { color: '#ffffff', weight: 3, opacity: 0.9, dashArray: '7 7' }).addTo(layer.current);
+        // Like a navigation app: a bright route line with a soft white glow.
+        L.polyline(all, { color: '#ffffff', weight: 8, opacity: 0.35, lineCap: 'round', lineJoin: 'round' }).addTo(
+          layer.current,
+        );
+        L.polyline(all, { color: '#f4b13f', weight: 3.5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }).addTo(
+          layer.current,
+        );
       }
       m.fitBounds(L.latLngBounds(all).pad(0.25), { maxZoom: 12, animate: true });
     } else if (place) {
@@ -79,7 +88,9 @@ export default function TripMap({ place, trip }) {
     <section className="panel map-panel" aria-label="Route map">
       <header className="panel-head">
         <h3>Route map</h3>
-        <span className="panel-note">{count ? `${count} stops` : place ? 'Pins appear when the plan is ready' : ''}</span>
+        <span className="panel-note">
+          {count ? `${count} stops` : place ? 'Pins appear when the plan is ready' : ''}
+        </span>
       </header>
       <div className="map" ref={el} />
       {trip?.days?.length > 0 && (
@@ -104,7 +115,11 @@ export default function TripMap({ place, trip }) {
  */
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
 const tile = (path, maxZoom) =>
-  L.tileLayer(`${ESRI}/${path}/MapServer/tile/{z}/{y}/{x}`, { maxZoom, crossOrigin: true, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' });
+  L.tileLayer(`${ESRI}/${path}/MapServer/tile/{z}/{y}/{x}`, {
+    maxZoom,
+    crossOrigin: true,
+    attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
+  });
 
 function addTiles(map) {
   const satellite = L.layerGroup([
@@ -112,9 +127,14 @@ function addTiles(map) {
     tile('Reference/World_Transportation', 19),
     tile('Reference/World_Boundaries_and_Places', 19),
   ]);
-  const street = L.layerGroup([tile('Canvas/World_Light_Gray_Base', 16), tile('Canvas/World_Light_Gray_Reference', 16)]);
+  const street = L.layerGroup([
+    tile('Canvas/World_Light_Gray_Base', 16),
+    tile('Canvas/World_Light_Gray_Reference', 16),
+  ]);
   satellite.addTo(map);
-  L.control.layers({ Satellite: satellite, Map: street }, undefined, { position: 'topright', collapsed: false }).addTo(map);
+  L.control
+    .layers({ Satellite: satellite, Map: street }, undefined, { position: 'topright', collapsed: false })
+    .addTo(map);
 
   // No imagery at all (blocked or offline): switch to the street map.
   const base = /** @type {L.TileLayer} */ (satellite.getLayers()[0]);

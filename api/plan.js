@@ -220,8 +220,14 @@ async function writeWithModel(send, id, label, opts) {
       sent = visibleEnd;
     }
   };
+  let retried = false;
   await streamGemini({
     ...modelOpts,
+    onRetry: () => {
+      if (retried) return;
+      retried = true;
+      send({ type: 'step', id, label, status: 'running', detail: 'The AI is busy, switching to a faster model…' });
+    },
     onText: (delta) => {
       if (!firstAt) firstAt = Date.now();
       full += delta;

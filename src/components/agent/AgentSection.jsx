@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { savedTrips, streamAgent } from '../../lib/agentClient.js';
+import { askedLanguage } from '../../lib/lang.js';
 import { destinations, formatCoords } from '../../data/destinations.js';
 import { Bookmark, Download, Send, Trash } from '../Icons.jsx';
 import { COMPARE_EXAMPLES, CompareForm, EXAMPLES, STYLES, TripForm } from './AgentForms.jsx';
@@ -32,7 +33,13 @@ const PlanText = (props) => (
   </Suspense>
 );
 const TripMap = (props) => (
-  <Suspense fallback={<section className="panel map-panel" aria-label="Route map"><div className="map" /></section>}>
+  <Suspense
+    fallback={
+      <section className="panel map-panel" aria-label="Route map">
+        <div className="map" />
+      </section>
+    }
+  >
     <LazyTripMap {...props} />
   </Suspense>
 );
@@ -49,7 +56,16 @@ const DEFAULT_TRIP = {
   interests: [],
   notes: '',
 };
-const DEFAULT_CMP = { a: '', b: '', startDate: '', days: 5, travelers: 2, budget: 100000, currency: 'PKR', style: 'balanced' };
+const DEFAULT_CMP = {
+  a: '',
+  b: '',
+  startDate: '',
+  days: 5,
+  travelers: 2,
+  budget: 100000,
+  currency: 'PKR',
+  style: 'balanced',
+};
 
 const GLOBE_MARKERS = destinations.map((d) => ({ location: [d.lat, d.lng], size: 0.045 }));
 const FOLLOW_UPS = ['Make it cheaper', 'Add one more day', 'More local food spots', 'Make day 1 more relaxed'];
@@ -171,7 +187,12 @@ export default function AgentSection({ prefill }) {
       { mode: 'plan', trip: { ...t, lang: replyLang } },
       {
         title: t.destination,
-        chips: [`${t.days} day${t.days > 1 ? 's' : ''}`, `${t.travelers} traveller${t.travelers > 1 ? 's' : ''}`, `${t.currency} ${t.budget.toLocaleString('en-US')}`, styleLabel],
+        chips: [
+          `${t.days} day${t.days > 1 ? 's' : ''}`,
+          `${t.travelers} traveller${t.travelers > 1 ? 's' : ''}`,
+          `${t.currency} ${t.budget.toLocaleString('en-US')}`,
+          styleLabel,
+        ],
         budget: { amount: t.budget, currency: t.currency },
       },
     );
@@ -186,7 +207,11 @@ export default function AgentSection({ prefill }) {
       { mode: 'compare', compare: { ...c, lang } },
       {
         title: `${c.a} or ${c.b}?`,
-        chips: [`${c.days} days`, `${c.travelers} traveller${c.travelers > 1 ? 's' : ''}`, `${c.currency} ${c.budget.toLocaleString('en-US')}`],
+        chips: [
+          `${c.days} days`,
+          `${c.travelers} traveller${c.travelers > 1 ? 's' : ''}`,
+          `${c.currency} ${c.budget.toLocaleString('en-US')}`,
+        ],
       },
     );
   };
@@ -214,17 +239,33 @@ export default function AgentSection({ prefill }) {
     ]);
     const id = `${Date.now()}`;
     const baseTrip = run.request?.trip || trip;
-    const body = { mode: 'chat', chat: { message, plan: run.text, history, destination: baseTrip.destination, lang } };
+    // "Roman Urdu mein samjhao": switch the reply language, and keep it for later replies.
+    const replyLang = askedLanguage(message) || lang;
+    if (replyLang !== lang) setLang(replyLang);
+    const body = {
+      mode: 'chat',
+      chat: { message, plan: run.text, history, destination: baseTrip.destination, lang: replyLang },
+    };
     const initial = { ...newRun('chat', body, {}), id, question: message };
     const setItem = (item) =>
-      setThread((list) => (list.some((m) => m.id === id) ? list.map((m) => (m.id === id ? item : m)) : [...list, item]));
+      setThread((list) =>
+        list.some((m) => m.id === id) ? list.map((m) => (m.id === id ? item : m)) : [...list, item],
+      );
     runStream(body, initial, setItem, ctrl.signal).then((final) => {
       // Asked about another place: run the full agent for it (weather, map, budget).
       if (final?.newTrip?.destination) {
-        const next = { ...baseTrip, destination: final.newTrip.destination, days: final.newTrip.days || baseTrip.days };
+        const nt = final.newTrip;
+        const next = {
+          ...baseTrip,
+          destination: nt.destination,
+          days: nt.days || baseTrip.days,
+          budget: nt.budget || baseTrip.budget,
+          currency: nt.currency || baseTrip.currency,
+          travelers: nt.travelers || baseTrip.travelers,
+        };
         const { lang: _l, ...formFields } = next;
         setTrip((t) => ({ ...t, ...formFields }));
-        planTrip(next, lang);
+        planTrip(next, replyLang);
         return;
       }
       if (final?.data?.days?.length || final?.data?.budget?.length) {
@@ -282,30 +323,64 @@ export default function AgentSection({ prefill }) {
                 <p>Fill in what you know. TripMind looks up the rest and writes the plan while you watch.</p>
               </div>
               <div className="tabs" role="tablist" aria-label="Planner mode">
-                <button role="tab" aria-selected={tab === 'plan'} className={tab === 'plan' ? 'is-on' : ''} onClick={() => setTab('plan')}>
+                <button
+                  role="tab"
+                  aria-selected={tab === 'plan'}
+                  className={tab === 'plan' ? 'is-on' : ''}
+                  onClick={() => setTab('plan')}
+                >
                   Plan a trip
                 </button>
-                <button role="tab" aria-selected={tab === 'compare'} className={tab === 'compare' ? 'is-on' : ''} onClick={() => setTab('compare')}>
+                <button
+                  role="tab"
+                  aria-selected={tab === 'compare'}
+                  className={tab === 'compare' ? 'is-on' : ''}
+                  onClick={() => setTab('compare')}
+                >
                   Compare two places
                 </button>
               </div>
               <div className="examples" aria-label="Try an example">
                 <span>Try</span>
                 {(tab === 'plan' ? EXAMPLES : COMPARE_EXAMPLES).map((ex) => (
-                  <button key={ex.label} type="button" className="example" onClick={() => (tab === 'plan' ? applyExample(ex) : applyCompareExample(ex))}>
+                  <button
+                    key={ex.label}
+                    type="button"
+                    className="example"
+                    onClick={() => (tab === 'plan' ? applyExample(ex) : applyCompareExample(ex))}
+                  >
                     {ex.label}
                   </button>
                 ))}
               </div>
               {tab === 'plan' ? (
-                <TripForm trip={trip} setTrip={setTrip} onSubmit={submitPlan} busy={busy} destRef={destRef} lang={lang} setLang={setLang} />
+                <TripForm
+                  trip={trip}
+                  setTrip={setTrip}
+                  onSubmit={submitPlan}
+                  busy={busy}
+                  destRef={destRef}
+                  lang={lang}
+                  setLang={setLang}
+                />
               ) : (
-                <CompareForm cmp={cmp} setCmp={setCmp} onSubmit={submitCompare} busy={busy} lang={lang} setLang={setLang} />
+                <CompareForm
+                  cmp={cmp}
+                  setCmp={setCmp}
+                  onSubmit={submitCompare}
+                  busy={busy}
+                  lang={lang}
+                  setLang={setLang}
+                />
               )}
             </div>
 
             <div className="compose-stage">
-              <GlobeView className="globe-hero" markers={GLOBE_MARKERS} label="A globe marking ten featured destinations" />
+              <GlobeView
+                className="globe-hero"
+                markers={GLOBE_MARKERS}
+                label="A globe marking ten featured destinations"
+              />
               <p className="stage-caption">Your plan appears here, step by step.</p>
               {run && (
                 <button className="btn btn-ghost btn-sm" onClick={() => setView('result')}>
@@ -320,9 +395,15 @@ export default function AgentSection({ prefill }) {
                       <li key={s.id}>
                         <button className="saved-open" onClick={() => openSaved(s)}>
                           <strong>{s.run.title}</strong>
-                          <span>{new Date(s.savedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+                          <span>
+                            {new Date(s.savedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                          </span>
                         </button>
-                        <button className="icon-btn" aria-label={`Delete ${s.run.title}`} onClick={() => removeSaved(s.id)}>
+                        <button
+                          className="icon-btn"
+                          aria-label={`Delete ${s.run.title}`}
+                          onClick={() => removeSaved(s.id)}
+                        >
                           <Trash width="16" />
                         </button>
                       </li>
@@ -363,7 +444,8 @@ function Result({ run, thread, onEdit, onRetry, onSave, savedNote, onPrint, onFo
     () => (run.places || []).filter(Boolean).map((p) => ({ location: [p.lat, p.lng], size: 0.08 })),
     [run.places],
   );
-  const markers = run.mode === 'compare' ? compareMarkers : focus ? [{ location: [focus.lat, focus.lng], size: 0.09 }] : [];
+  const markers =
+    run.mode === 'compare' ? compareMarkers : focus ? [{ location: [focus.lat, focus.lng], size: 0.09 }] : [];
   const followBusy = thread.some((m) => m.status === 'running');
   const finished = run.status === 'done' && run.text;
 
@@ -395,7 +477,11 @@ function Result({ run, thread, onEdit, onRetry, onSave, savedNote, onPrint, onFo
             </>
           )}
         </div>
-        {savedNote && <p className="saved-note no-print" role="status">{savedNote}</p>}
+        {savedNote && (
+          <p className="saved-note no-print" role="status">
+            {savedNote}
+          </p>
+        )}
       </div>
 
       <div className="result-grid">
@@ -432,7 +518,9 @@ function Result({ run, thread, onEdit, onRetry, onSave, savedNote, onPrint, onFo
                   </div>
                 )}
                 {m.newTrip?.destination && (
-                  <p className="turn-note">Planning a new trip to {m.newTrip.destination}: weather, map and budget are on their way.</p>
+                  <p className="turn-note">
+                    Planning a new trip to {m.newTrip.destination}: weather, map and budget are on their way.
+                  </p>
                 )}
                 {m.text && <PlanText text={m.text} streaming={m.status === 'running'} />}
                 {m.data && <p className="turn-note">Map and budget updated.</p>}
@@ -446,9 +534,16 @@ function Result({ run, thread, onEdit, onRetry, onSave, savedNote, onPrint, onFo
 
         <aside className="result-side">
           <div className="side-globe panel">
-            <GlobeView className="globe-mini" focus={focus} markers={markers} label={focus ? `Globe turned to ${focus.name}` : 'Globe'} />
+            <GlobeView
+              className="globe-mini"
+              focus={focus}
+              markers={markers}
+              label={focus ? `Globe turned to ${focus.name}` : 'Globe'}
+            />
             <div>
-              <p className="side-place">{focus ? `${focus.name}${focus.country ? `, ${focus.country}` : ''}` : 'Locating…'}</p>
+              <p className="side-place">
+                {focus ? `${focus.name}${focus.country ? `, ${focus.country}` : ''}` : 'Locating…'}
+              </p>
               {focus && <p className="side-coords">{formatCoords(focus.lat, focus.lng)}</p>}
             </div>
           </div>
@@ -462,7 +557,13 @@ function Result({ run, thread, onEdit, onRetry, onSave, savedNote, onPrint, onFo
           )}
           {run.mode === 'compare' &&
             (run.compareWeather || []).map((w, i) =>
-              w ? <WeatherStrip key={i} weather={w} title={`Weather in ${run.places?.[i]?.name || run.request.compare[i ? 'b' : 'a']}`} /> : null,
+              w ? (
+                <WeatherStrip
+                  key={i}
+                  weather={w}
+                  title={`Weather in ${run.places?.[i]?.name || run.request.compare[i ? 'b' : 'a']}`}
+                />
+              ) : null,
             )}
         </aside>
       </div>
@@ -474,7 +575,10 @@ function CompareScores({ data }) {
   return (
     <div className="scores">
       {data.compare.map((c, i) => (
-        <div key={c.name} className={`score ${i === 0 && c.score >= data.compare[1]?.score ? 'is-best' : ''} ${i === 1 && c.score > data.compare[0]?.score ? 'is-best' : ''}`}>
+        <div
+          key={c.name}
+          className={`score ${i === 0 && c.score >= data.compare[1]?.score ? 'is-best' : ''} ${i === 1 && c.score > data.compare[0]?.score ? 'is-best' : ''}`}
+        >
           <p className="score-name">{c.name}</p>
           <p className="score-num">
             {c.score}
@@ -514,7 +618,13 @@ function ErrorBox({ error, onRetry, compact }) {
   const rate = error?.code === 'RATE_LIMIT';
   return (
     <div className={`error-box ${compact ? 'compact' : ''}`} role="alert">
-      <p className="error-title">{rate ? 'The free AI quota is busy' : error?.code === 'NO_KEY' ? 'The planner is not connected yet' : 'That didn’t work'}</p>
+      <p className="error-title">
+        {rate
+          ? 'The free AI quota is busy'
+          : error?.code === 'NO_KEY'
+            ? 'The planner is not connected yet'
+            : 'That didn’t work'}
+      </p>
       <p>{error?.message}</p>
       {onRetry && (
         <div className="error-actions">

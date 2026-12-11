@@ -14,7 +14,9 @@ export default function StepsPanel({ steps, status, elapsed }) {
   const busy = status === 'running';
 
   const summary = busy
-    ? running?.label || 'Working'
+    ? running?.detail
+      ? `${running.label}: ${running.detail.replace(/…$/, '')}`
+      : running?.label || 'Working'
     : status === 'error'
       ? `Stopped after ${doneCount} step${doneCount === 1 ? '' : 's'}`
       : `${doneCount} steps completed${elapsed ? ` in ${(elapsed / 1000).toFixed(1)}s` : ''}`;

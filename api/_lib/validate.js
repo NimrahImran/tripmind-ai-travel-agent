@@ -1,4 +1,5 @@
 // @ts-check
+import { askedLanguage } from '../../src/lib/lang.js';
 // Input validation: every field is trimmed, bounded and typed before the
 // agent uses it, so bad input can never reach the model or the tools raw.
 
@@ -43,6 +44,8 @@ export function validateRequest(body) {
         origin: text(t.origin, 80),
         interests: (Array.isArray(t.interests) ? t.interests : []).map((i) => text(i, 24)).filter(Boolean).slice(0, 8),
         notes: text(t.notes, 400),
+        // "Roman Urdu mein likhna" in the notes counts as choosing Roman Urdu.
+        lang: askedLanguage(t.notes) || common(t).lang,
       },
     };
   }
@@ -63,5 +66,5 @@ export function validateRequest(body) {
   const history = (Array.isArray(c.history) ? c.history : [])
     .slice(-4)
     .map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content ?? '').slice(0, 2000) }));
-  return { mode, chat: { message, plan, history, destination: text(c.destination, 80), lang: c.lang === 'ur' ? 'ur' : 'en' } };
+  return { mode, chat: { message, plan, history, destination: text(c.destination, 80), lang: askedLanguage(message) || (c.lang === 'ur' ? 'ur' : 'en') } };
 }
