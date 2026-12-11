@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AgentError, streamGemini } from '../api/_lib/gemini.js';
+import { AgentError, resetModelRest, streamGemini } from '../api/_lib/gemini.js';
 import { geminiSse, installFetch, jsonRes } from './helpers.js';
 
 const run = () => {
@@ -10,6 +10,7 @@ const run = () => {
 beforeEach(() => {
   process.env.GEMINI_API_KEY = 'test-key';
   delete process.env.GEMINI_MODEL;
+  resetModelRest();
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -116,6 +117,18 @@ describe('streamGemini', () => {
     const fake = vi.fn(async (url, init) => (String(url).includes('gemini-3.8-flash:') ? hang(init.signal) : geminiSse('Second model')));
     vi.stubGlobal('fetch', fake);
     expect((await run()).full).toBe('Second model');
+    delete process.env.GEMINI_CONNECT_TIMEOUT_MS;
+  });
+
+  it('skips a model that just timed out for the next visitor', async () => {
+    process.env.GEMINI_CONNECT_TIMEOUT_MS = '40';
+    const hang = (signal) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+    const fake = vi.fn(async (url, init) => (String(url).includes('gemini-3.8-flash:') ? hang(init.signal) : geminiSse('Second model')));
+    vi.stubGlobal('fetch', fake);
+    await run();
+    fake.mockClear();
+    expect((await run()).full).toBe('Second model');
+    expect(String(fake.mock.calls[0][0])).not.toContain('gemini-3.8-flash:');
     delete process.env.GEMINI_CONNECT_TIMEOUT_MS;
   });
 

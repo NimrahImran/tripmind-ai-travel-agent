@@ -69,7 +69,7 @@ The model writes Markdown followed by a hidden JSON block (map pins and budget).
 |---|---|
 | Frontend | React 18, Vite, Leaflet, cobe (WebGL globe), react-markdown |
 | Backend | Vercel serverless functions (Node, Web `Request`/`Response`), JSDoc types checked by TypeScript |
-| Quality | Vitest (83 tests), GitHub Actions CI |
+| Quality | Vitest (84 tests), GitHub Actions CI |
 | API docs | OpenAPI 3.1 spec, interactive reference at `/docs`, guide in [docs/API.md](docs/API.md) |
 | AI | Google Gemini Flash (3.x) via streaming REST, automatic model fallback that follows Google's model replacements |
 | Data | Open-Meteo geocoding, forecast and archive APIs; open.er-api.com exchange rates; Esri map tiles with English labels and automatic fallback |
@@ -113,7 +113,7 @@ The backend is plain JavaScript with JSDoc types, checked by the TypeScript comp
 
 ```bash
 npm run typecheck   # TypeScript over api/
-npm test            # 83 tests
+npm test            # 84 tests
 npm run check       # all of the above plus a production build (what CI runs)
 ```
 

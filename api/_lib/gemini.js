@@ -7,13 +7,23 @@ const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 import { log } from './http.js';
 
 /** Time allowed for Google to start answering, per model. */
-const connectTimeout = () => Number(process.env.GEMINI_CONNECT_TIMEOUT_MS) || 20_000;
+const connectTimeout = () => Number(process.env.GEMINI_CONNECT_TIMEOUT_MS) || 12_000;
 /** Longest silence allowed in the middle of an answer. */
 const stallTimeout = () => Number(process.env.GEMINI_STALL_TIMEOUT_MS) || 25_000;
 /** Total time for all attempts, safely under the function's limit. */
 const TOTAL_BUDGET_MS = 100_000;
 
 export const DEFAULT_MODELS = 'gemini-3.8-flash,gemini-3.5-flash-lite,gemini-flash-latest,gemini-flash-lite-latest';
+
+/** How long a model that just timed out or was overloaded is moved to the back of the queue. */
+const REST_MS = 5 * 60_000;
+/** model → time until which it is resting (kept while the server instance stays warm). */
+const resting = new Map();
+const rest = (/** @type {string} */ model) => resting.set(model, Date.now() + REST_MS);
+/** Test helper: forget which models are resting. */
+export function resetModelRest() {
+  resting.clear();
+}
 
 /** Models tried in order. If Google retires or rate-limits one, the next is used. */
 export function models() {
@@ -73,7 +83,11 @@ export async function streamGemini({ system, prompt, temperature = 0.7, maxToken
     if (!lastErr || (rank[e.code] ?? 0) >= (rank[lastErr.code] ?? 0)) lastErr = e;
   };
 
-  const queue = models();
+  // Healthy models first; a model that just failed waits at the back, so the
+  // next visitor doesn't sit through the same timeout.
+  const now = Date.now();
+  const all = models();
+  const queue = [...all.filter((m) => !(resting.get(m) > now)), ...all.filter((m) => resting.get(m) > now)];
   /** Models that rejected our thinking setting; they are retried without it. */
   const plainThinking = new Set();
   for (let i = 0; i < queue.length && i < 7; i++) {
@@ -113,6 +127,7 @@ export async function streamGemini({ system, prompt, temperature = 0.7, maxToken
     } catch (e) {
       clearTimeout(timer);
       log('warn', { event: 'gemini_failed', model, reason: String(/** @type {any} */ (e)?.message || e) });
+      rest(model);
       keep(new AgentError('NETWORK', 'Gemini did not respond in time. Please try again.', { retryAfter: 5 }));
       continue;
     }
@@ -133,6 +148,7 @@ export async function streamGemini({ system, prompt, temperature = 0.7, maxToken
         if (e instanceof AgentError) throw e;
         log('warn', { event: 'gemini_stream_broke', model, wrote, reason: String(/** @type {any} */ (e)?.message || e) });
         // Text already reached the visitor: switching models would mix two answers.
+        rest(model);
         if (wrote) throw new AgentError('UPSTREAM', 'Gemini stopped halfway through. Please try again.', { retryAfter: 5 });
         keep(new AgentError('NETWORK', 'Gemini did not respond in time. Please try again.', { retryAfter: 5 }));
         continue;
@@ -147,6 +163,7 @@ export async function streamGemini({ system, prompt, temperature = 0.7, maxToken
     log('warn', { event: 'gemini_error', model, status: res.status, message: String(msg).slice(0, 300) });
 
     if (res.status === 429) {
+      rest(model);
       // Each model has its own free quota, so try the next one first.
       const retry = body?.error?.details?.find((d) => d['@type']?.includes('RetryInfo'))?.retryDelay;
       keep(
@@ -177,6 +194,7 @@ export async function streamGemini({ system, prompt, temperature = 0.7, maxToken
       continue;
     }
     if (res.status >= 500) {
+      rest(model);
       keep(new AgentError('UPSTREAM', 'Gemini is busy right now. Please try again in a few seconds.', { retryAfter: 8 }));
       continue;
     }
