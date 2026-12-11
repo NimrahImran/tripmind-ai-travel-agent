@@ -255,7 +255,7 @@ async function readSse(res, onText, onActivity) {
 async function mockStream(prompt, onText) {
   const isCompare = prompt.includes('COMPARE MODE');
   const isChat = prompt.includes('FOLLOW-UP REQUEST');
-  const request = prompt.split("TRAVELLER'S REQUEST")[1] || '';
+  const request = (prompt.split("TRAVELLER'S REQUEST")[1] || '').split('LANGUAGE:')[0];
   const newPlace = isChat && /maldives|dubai/i.exec(request)?.[0];
   const text = newPlace
     ? `<<<NEW_TRIP>>>{"destination":"${newPlace}","days":null}`
@@ -265,6 +265,8 @@ async function mockStream(prompt, onText) {
         ? MOCK_CHAT
         : MOCK_PLAN;
   let full = '';
+  // MOCK_DELAY_MS imitates a slow model, to check the waiting screens.
+  await new Promise((r) => setTimeout(r, Number(process.env.MOCK_DELAY_MS) || 0));
   const tokens = text.match(/[\s\S]{1,14}/g) || [];
   for (const t of tokens) {
     await new Promise((r) => setTimeout(r, 6));

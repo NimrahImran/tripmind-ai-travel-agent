@@ -423,8 +423,17 @@ function Result({ run, thread, onEdit, onRetry, onSave, savedNote, onPrint, onFo
           {thread.map((m) => (
             <div key={m.id} className="turn">
               <p className="turn-q">{m.question}</p>
+              <StepsPanel steps={m.steps} status={m.status} elapsed={m.elapsed} />
               <div className="turn-a">
-                {m.status === 'running' && !m.text && <p className="turn-wait">Updating your plan…</p>}
+                {m.status === 'running' && !m.text && !m.newTrip && (
+                  <div className="skeleton turn-skeleton" aria-label="Writing the answer">
+                    <span />
+                    <span />
+                  </div>
+                )}
+                {m.newTrip?.destination && (
+                  <p className="turn-note">Planning a new trip to {m.newTrip.destination}: weather, map and budget are on their way.</p>
+                )}
                 {m.text && <PlanText text={m.text} streaming={m.status === 'running'} />}
                 {m.data && <p className="turn-note">Map and budget updated.</p>}
                 {m.status === 'error' && <ErrorBox error={m.error} compact />}

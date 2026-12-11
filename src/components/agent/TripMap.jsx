@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-const DAY_COLORS = ['#f4b13f', '#2e8b83', '#e9705d', '#7aa9d6', '#b48ad6', '#9bb66b', '#d6c28a'];
+const DAY_COLORS = ['#f4b13f', '#2ec4b6', '#ff7a5c', '#5aa9ff', '#c38bff', '#a6d65b', '#ffd166'];
 
 /**
  * Route map: one numbered pin per stop, coloured by day, joined in order.
@@ -61,7 +61,7 @@ export default function TripMap({ place, trip }) {
         });
       });
       if (all.length > 1) {
-        L.polyline(all, { color: '#0f2e3a', weight: 2.5, opacity: 0.7, dashArray: '6 7' }).addTo(layer.current);
+        L.polyline(all, { color: '#ffffff', weight: 3, opacity: 0.9, dashArray: '7 7' }).addTo(layer.current);
       }
       m.fitBounds(L.latLngBounds(all).pad(0.25), { maxZoom: 12, animate: true });
     } else if (place) {
@@ -97,41 +97,37 @@ export default function TripMap({ place, trip }) {
 }
 
 /**
- * Free map tiles, no key needed, with place names in English everywhere.
- * If a provider refuses tiles, the map quietly switches to the next one.
+ * Free map tiles, no key needed. The default is real satellite imagery with
+ * English place names and roads on top (Esri World Imagery + reference
+ * layers), so the route looks like the real place. A switch in the corner
+ * offers a plain street map. If imagery fails to load, the street map is used.
  */
-const TILE_PROVIDERS = [
-  // Esri street map: place names in English worldwide, like Google Maps.
-  {
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-    options: { maxZoom: 19, attribution: 'Tiles &copy; Esri' },
-  },
-  // Backup: Esri light basemap with its English reference labels on top.
-  {
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-    labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-    options: { maxZoom: 16, attribution: 'Tiles &copy; Esri' },
-  },
-];
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
+const tile = (path, maxZoom) =>
+  L.tileLayer(`${ESRI}/${path}/MapServer/tile/{z}/{y}/{x}`, { maxZoom, crossOrigin: true, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' });
 
-function addTiles(map, index = 0) {
-  const provider = TILE_PROVIDERS[index];
-  if (!provider) return;
-  const layer = L.tileLayer(provider.url, { ...provider.options, crossOrigin: true });
-  let errors = 0;
+function addTiles(map) {
+  const satellite = L.layerGroup([
+    tile('World_Imagery', 19),
+    tile('Reference/World_Transportation', 19),
+    tile('Reference/World_Boundaries_and_Places', 19),
+  ]);
+  const street = L.layerGroup([tile('Canvas/World_Light_Gray_Base', 16), tile('Canvas/World_Light_Gray_Reference', 16)]);
+  satellite.addTo(map);
+  L.control.layers({ Satellite: satellite, Map: street }, undefined, { position: 'topright', collapsed: false }).addTo(map);
+
+  // No imagery at all (blocked or offline): switch to the street map.
+  const base = /** @type {L.TileLayer} */ (satellite.getLayers()[0]);
   let loaded = 0;
-  layer.on('tileload', () => {
-    loaded += 1;
-  });
-  layer.on('tileerror', () => {
+  let errors = 0;
+  base.on('tileload', () => (loaded += 1));
+  base.on('tileerror', () => {
     errors += 1;
-    if (errors >= 3 && loaded === 0) {
-      map.removeLayer(layer);
-      addTiles(map, index + 1);
+    if (errors >= 4 && loaded === 0 && map.hasLayer(satellite)) {
+      map.removeLayer(satellite);
+      street.addTo(map);
     }
   });
-  layer.addTo(map);
-  if (provider.labels) L.tileLayer(provider.labels, { ...provider.options, crossOrigin: true }).addTo(map);
 }
 
 function escapeHtml(s) {

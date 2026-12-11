@@ -176,8 +176,8 @@ async function runCompare(cmp, send) {
 }
 
 async function runChat(chat, send) {
-  send({ type: 'step', id: 'context', label: 'Reading your current plan', status: 'done', ms: 0 });
-  const full = await writeWithModel(send, 'write', 'Updating the plan', {
+  send({ type: 'step', id: 'context', label: 'Reading your plan and your question', status: 'done', ms: 0 });
+  const full = await writeWithModel(send, 'write', 'Writing the answer', {
     system: SYSTEM_PROMPT,
     prompt: chatPrompt(chat),
     maxTokens: 3500,

@@ -857,8 +857,16 @@
 .turn-a .md h3:first-child {
   margin-top: 0.4em;
 }
-.turn-wait {
-  color: var(--ink-soft);
+.turn-skeleton span:first-child {
+  height: 18px;
+  width: 60%;
+  margin-bottom: 0;
+}
+.turn-skeleton span:nth-child(2) {
+  width: 85%;
+}
+.turn-a .turn-note:first-child {
+  margin-top: 0;
 }
 .turn-note {
   margin-top: 12px;
@@ -997,10 +1005,38 @@
 
 /* Map */
 .map {
-  height: 300px;
+  position: relative;
+  height: 340px;
   border-radius: 12px;
   overflow: hidden;
-  background: #dfe8e7;
+  background: #0b2430;
+  box-shadow:
+    0 18px 40px -22px rgba(0, 0, 0, 0.8),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+/* Soft edge light so the satellite view reads as a real place, not a flat chart */
+.map::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 450;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.35);
+}
+.map .leaflet-control-layers {
+  border: 0;
+  border-radius: 10px;
+  background: rgba(15, 46, 58, 0.85);
+  color: #eef5f4;
+  backdrop-filter: blur(6px);
+  font-size: 0.8rem;
+  padding: 4px 8px;
+}
+.map .leaflet-control-layers label {
+  display: inline-block;
+  margin: 0 4px;
+  cursor: pointer;
 }
 .leaflet-container {
   font-family: var(--body);
@@ -1019,7 +1055,7 @@
   font-weight: 700;
   font-size: 0.8rem;
   border: 2px solid #fff;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
 }
 .pin-dest span {
   width: 22px;
@@ -1286,7 +1322,7 @@
     display: none;
   }
   .map {
-    height: 260px;
+    height: 290px;
   }
   .turn-q {
     max-width: 92%;
